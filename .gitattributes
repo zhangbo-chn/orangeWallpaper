@@ -1,0 +1,18 @@
+# 统一换行，避免 Windows 提交 / Linux CI 拉取时反复出现整文件 diff
+* text=auto
+
+*.ps1  text eol=crlf
+*.cmd  text eol=crlf
+*.rs   text eol=lf
+*.md   text eol=lf
+*.toml text eol=lf
+*.yml  text eol=lf
+.gitignore text eol=lf
+
+# 二进制，别做任何文本处理
+*.ico  binary
+*.mp4  binary
+*.exe  binary
+*.dll  binary
+*.zip  binary
+*.png  binary

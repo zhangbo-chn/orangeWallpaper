@@ -1,0 +1,21 @@
+/target
+*.log
+*.pdb
+/my.pipe
+
+# 分发包由 build.ps1 / tools\build-release.ps1 生成，不入库
+/dist/
+
+# mpv 是第三方二进制（mpv.exe 123 MB，超过 GitHub 单文件上限），不进仓库；
+# CI 由 .github/workflows/release.yml 按 MPV_URL + SHA256 下载，本地自行放 mpv\ 即可
+/mpv/
+
+# 图标备份
+*.old.ico
+
+# 编辑器/系统
+.vs/
+.idea/
+.vscode/
+Thumbs.db
+desktop.ini

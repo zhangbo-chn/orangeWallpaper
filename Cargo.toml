@@ -1,0 +1,22 @@
+[package]
+name = "orange-wallpaper"
+version = "0.0.1"
+edition = "2021"
+description = "Windows 桌面动态视频壁纸（Rust 重制版）"
+authors = ["orangeWallpaper"]
+rust-version = "1.75"
+
+[[bin]]
+name = "orangeWallpaper"
+path = "src/main.rs"
+
+[dependencies]
+# 刻意零依赖：Win32 全部通过 src/win/ffi.rs 里的 extern "system" 声明直接调用，
+# 好处是构建不需要网络、产物体积小、无需 VC 运行库以外的任何东西。
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,0 +1,139 @@
+# 构建 + 用 SignPath Foundation 签名 + 发 GitHub Release
+#
+# 需要的仓库设置：
+#   Secrets:   SIGNPATH_API_TOKEN         （SignPath.io 里生成的 API token）
+#   Variables: SIGNPATH_ORGANIZATION_ID   （SignPath 组织 ID）
+#              MPV_URL / MPV_SHA256       （CI 里下载 mpv 的地址与校验值）
+#
+# 注意 1：mpv\mpv.exe 有 123 MB，超过 GitHub 单文件 100 MB 限制，不能进 git 仓库，
+#         所以 CI 里从固定 URL 下载并校验 SHA256（或用 Git LFS）。
+# 注意 2：这个流程会提交两次签名请求（先签 exe，再签打包好的 setup.exe），
+#         每次都要在 SignPath 里人工点一次批准 —— 这是 Foundation 的硬性要求。
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: 构建 + 签名
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+
+      # ---- mpv：仓库里没有就下载（固定版本 + 校验值）----
+      - name: 准备 mpv
+        shell: pwsh
+        env:
+          MPV_URL: ${{ vars.MPV_URL }}
+          MPV_SHA256: ${{ vars.MPV_SHA256 }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (Test-Path 'mpv\mpv.exe') { Write-Host '仓库里已有 mpv'; exit 0 }
+          if (-not $env:MPV_URL) { throw '未设置 MPV_URL 变量' }
+          Invoke-WebRequest -Uri $env:MPV_URL -OutFile mpv-dl.zip
+          if ($env:MPV_SHA256) {
+            $h = (Get-FileHash mpv-dl.zip -Algorithm SHA256).Hash.ToLower()
+            if ($h -ne $env:MPV_SHA256.ToLower()) { throw "mpv 校验失败: $h" }
+          }
+          Expand-Archive mpv-dl.zip -DestinationPath mpv-tmp -Force
+          New-Item -ItemType Directory -Force -Path mpv | Out-Null
+          Copy-Item (Get-ChildItem mpv-tmp -Recurse -Filter mpv.exe | Select-Object -First 1).FullName mpv\
+          Get-ChildItem mpv-tmp -Recurse -Include *.dll | Copy-Item -Destination mpv\ -ErrorAction SilentlyContinue
+          Remove-Item mpv-dl.zip, mpv-tmp -Recurse -Force
+
+      # ---- 编译 + 图标 + VERSIONINFO ----
+      - name: 构建 exe
+        shell: pwsh
+        run: .\build.ps1
+
+      # ================= 第 1 次签名：orangeWallpaper.exe =================
+      - name: 收集待签名 exe
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path sign1 | Out-Null
+          Copy-Item dist\orangeWallpaper\orangeWallpaper.exe sign1\
+
+      - uses: actions/upload-artifact@v4
+        id: upload-exe
+        with:
+          name: unsigned-exe
+          path: sign1
+          if-no-files-found: error
+
+      - name: 签名 exe（需审批）
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: orange-wallpaper
+          signing-policy-slug: release-signing
+          github-artifact-id: ${{ steps.upload-exe.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed1
+
+      # ---- 把签名后的 exe 放回，再打安装包/绿色版 ----
+      - name: 组装发布包
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Copy-Item signed1\orangeWallpaper.exe dist\orangeWallpaper\ -Force
+          .\tools\build-release.ps1
+
+      # ================= 第 2 次签名：setup.exe =================
+      - name: 收集待签名安装程序
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path sign2 | Out-Null
+          Copy-Item (Get-ChildItem dist\release -Filter '*-setup.exe') sign2\
+
+      - uses: actions/upload-artifact@v4
+        id: upload-setup
+        with:
+          name: unsigned-setup
+          path: sign2
+          if-no-files-found: error
+
+      - name: 签名安装程序（需审批）
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: orange-wallpaper
+          signing-policy-slug: release-signing
+          github-artifact-id: ${{ steps.upload-setup.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed2
+
+      # ---- 换回签名版 setup.exe，重算校验值 ----
+      - name: 最终整理
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Copy-Item (Get-ChildItem signed2 -Filter '*-setup.exe').FullName dist\release\ -Force
+          $files = Get-ChildItem dist\release -File -Include '*.exe', '*.zip'
+          $files | Get-FileHash -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } |
+            Set-Content dist\release\SHA256SUMS.txt -Encoding ascii
+          # 自检：两个 exe 都应有有效签名
+          foreach ($f in Get-ChildItem dist\release -Filter '*.exe') {
+            $s = Get-AuthenticodeSignature $f.FullName
+            Write-Host "$($f.Name) -> $($s.Status) / $($s.SignerCertificate.Subject)"
+            if ($s.Status -ne 'Valid') { throw "签名无效: $($f.Name) ($($s.Status))" }
+          }
+          Get-Content dist\release\SHA256SUMS.txt
+
+      - name: 发 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/release/orangeWallpaper-*-setup.exe
+            dist/release/orangeWallpaper-*-portable.zip
+            dist/release/SHA256SUMS.txt
+          generate_release_notes: true
