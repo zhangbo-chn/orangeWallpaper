@@ -22,6 +22,10 @@ const TICK_MS: u32 = 1000;
 const REPAINT_TIMER_ID: usize = 2;
 const REPAINT_STEP_MS: u32 = 100;
 const REPAINT_STEPS: u32 = 10;
+/// 全屏检测专用快定时器：只做一次 GetForegroundWindow + GetWindowRect，
+/// 让"进入/退出全屏"的暂停恢复从最长 1 秒缩到 250 ms 内。
+const FULLSCREEN_TIMER_ID: usize = 3;
+const FULLSCREEN_CHECK_MS: u32 = 250;
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const RUN_VALUE: &str = "orangeWallpaper";
 
@@ -140,6 +144,8 @@ unsafe extern "system" fn host_wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lp
             if !host.is_null() {
                 if wparam == REPAINT_TIMER_ID {
                     (*host).repaint_step();
+                } else if wparam == FULLSCREEN_TIMER_ID {
+                    (*host).check_fullscreen();
                 } else {
                     (*host).tick();
                 }
@@ -317,6 +323,9 @@ impl Host {
             if ffi::SetTimer(hwnd, TIMER_ID, TICK_MS, ptr::null_mut()) == 0 {
                 log::error("SetTimer 创建巡检定时器失败：壁纸不会自动巡检/全屏暂停/自愈");
             }
+            if ffi::SetTimer(hwnd, FULLSCREEN_TIMER_ID, FULLSCREEN_CHECK_MS, ptr::null_mut()) == 0 {
+                log::warn("SetTimer 创建全屏检测计时器失败，全屏暂停退化为每秒检测");
+            }
 
             self.reinit(true);
             self.update_tip();
@@ -336,6 +345,7 @@ impl Host {
                 ffi::DispatchMessageW(&msg);
             }
             ffi::KillTimer(self.hwnd, TIMER_ID);
+            ffi::KillTimer(self.hwnd, FULLSCREEN_TIMER_ID);
             self.cleanup();
         }
     }
@@ -542,19 +552,8 @@ impl Host {
             }
         }
 
-        // 全屏自动暂停
-        let mpv_pid = self.player.as_ref().map(|p| p.pid).unwrap_or(0);
-        let full = monitor::is_fullscreen_foreground(&self.monitor, self.own_pid, mpv_pid);
-        if full != self.auto_paused {
-            self.auto_paused = full;
-            if full {
-                log::info("[pause] 检测到全屏前台，暂停壁纸");
-            } else {
-                log::info("[pause] 全屏结束，恢复壁纸");
-            }
-            self.apply_pause_state(false);
-            self.update_tip();
-        }
+        // 全屏自动暂停（每秒巡检里再跑一次，兜住 250 ms 定时器漏拍的情况）
+        self.check_fullscreen();
 
         // 可见性看门狗：确认视频真的显示在桌面上，不显示就自动换策略
         self.watchdog();
@@ -783,6 +782,28 @@ impl Host {
         self.stop_player();
         self.start_player();
         self.apply_pause_state(true);
+    }
+
+    /// 全屏自动暂停：前台窗口铺满壁纸所在显示器 → 停掉解码（GPU 解码引擎占用直接归零）；
+    /// 退出全屏 → 恢复播放并重绘。
+    /// 由 250 ms 快定时器驱动，另有每秒巡检兜底；座机交互（托盘点开）期间同样按此判断。
+    fn check_fullscreen(&mut self) {
+        if self.hwnd.is_null() {
+            return;
+        }
+        let mpv_pid = self.player.as_ref().map(|p| p.pid).unwrap_or(0);
+        let full = monitor::is_fullscreen_foreground(&self.monitor, self.own_pid, mpv_pid);
+        if full == self.auto_paused {
+            return;
+        }
+        self.auto_paused = full;
+        if full {
+            log::info("[pause] 检测到全屏前台，暂停壁纸以释放 GPU");
+        } else {
+            log::info("[pause] 全屏结束，恢复壁纸");
+        }
+        self.apply_pause_state(false);
+        self.update_tip();
     }
 
     /// 合并手动暂停与自动暂停，仅在状态变化时下发命令。

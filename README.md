@@ -25,14 +25,17 @@ English version: [README.en.md](README.en.md)
 
 ## 下载与安装
 
-到本仓库的 **Releases** 页面下载 v0.0.1，两种形态任选：
+到本仓库的 **Releases** 页面下载 v0.0.2，两种形态任选：
 
-| 形态 | 文件 | 用法 |
-|---|---|---|
-| 安装版（推荐） | `orangeWallpaper-0.0.1-setup.exe` | 双击安装，装到 `%LOCALAPPDATA%\Programs\orangeWallpaper`，**不需要管理员权限**；自动建开始菜单快捷方式，并出现在「应用和功能」里，可一键卸载。升级时会保留你已有的 `config.ini`。 |
-| 绿色版 | `orangeWallpaper-0.0.1-portable.zip` | 解压到任意目录，双击 `orangeWallpaper.exe` 即用；不写注册表、不建快捷方式，删目录即卸载。 |
+| 形态 | 文件 | 大小 | 用法 |
+|---|---|---|---|
+| 安装版（推荐） | `orangeWallpaper-0.0.2-setup.exe` | 35 MB | 双击安装，**安装目录可自定义**：直接回车沿用上次位置（默认 `%LOCALAPPDATA%\Programs\orangeWallpaper`），也可粘贴绝对路径或输入 `b` 打开文件夹选择框；装到 `Program Files` 这类受保护目录会自动请求管理员权限。自动建开始菜单快捷方式，出现在「应用和功能」里可一键卸载；升级回车即覆盖原目录并保留 `config.ini`。 |
+| 绿色版（推荐） | `orangeWallpaper-0.0.2-portable.tar.xz` | 35 MB | 最小包。Win10 1803+/Win11 双击打开或右键「全部解压」即可（系统自带 tar），也可用 7-Zip；解压出的目录里双击 `orangeWallpaper.exe`。 |
+| 绿色版（兼容） | `orangeWallpaper-0.0.2-portable.zip` | 48 MB | 体积最大但任何解压工具都能开。同上，解压即用。 |
 
 两个包都**自带 mpv 和一段演示视频**，开箱即有画面。安装包未做代码签名，首次运行可能弹 SmartScreen 提示，点「更多信息 → 仍要运行」即可。
+
+安装器会记住上一次的安装目录：再装/升级时直接回车就装回原处。批量部署可以不提问——`set OW_INSTALL_DIR=D:\Apps\orangeWallpaper` 后运行 `setup.exe`。
 
 ## 功能一览
 
@@ -40,7 +43,7 @@ English version: [README.en.md](README.en.md)
 - **画面适配**三种：`cover` 裁剪铺满（默认）、`contain` 完整显示留黑边、`stretch` 拉伸铺满。
 - **多显示器支持**：按 `monitor=0/1/2…` 选一块屏（索引 0 恒为主屏），越界自动夹到有效范围。
 - **声音可控**：默认静音（最省资源）；托盘一键开关，状态写回配置，换视频/重启后仍然保持。
-- **全屏自动暂停**：检测到前台有全屏程序（游戏、视频、演示）就暂停壁纸，退出全屏自动恢复；排除了桌面自身、任务栏、被 DWM cloak 的窗口和本程序自己的窗口。
+- **全屏自动暂停**：检测到前台有全屏程序（游戏、视频、演示）就暂停壁纸，退出全屏自动恢复；排除了桌面自身、任务栏、被 DWM cloak 的窗口和本程序自己的窗口。专用 250 ms 快定时器专管这一项，实测进入全屏 ~170 ms 停解码、退出 ~70 ms 恢复，暂停期间 GPU 视频解码引擎占用归零。
 - **暂停/继续即时生效**：命令异步投递，实测暂停约 0.3 秒画面停住、继续约 0.3 秒恢复运动，不会把界面卡住。
 - **显示自愈**：不假设"挂上了就是显示了"。持续用像素运动检测确认画面真的在播；发现没显示会自动催 Explorer、重摆窗口、逐级换挂载策略。
 - **资源管理器重启自动恢复**：任务栏崩溃 / 重启 explorer 后，托盘图标和壁纸都会自动重建，不用手动重启程序。
@@ -118,7 +121,6 @@ English version: [README.en.md](README.en.md)
 - **播放列表/轮播**未实现，一个配置对应一个视频（或文件夹取第一个）。
 - **低内存代理转码**（`proxy`）未实现，配置键保留但无效。
 - **设置界面**未实现，全部通过托盘菜单 + `config.ini`。
-- **任务栏透明**功能已移除：不修改系统任何设置，也不注入 explorer。
 - 仅 Windows；仅 x64。
 
 ## Code signing policy
@@ -150,7 +152,7 @@ cargo build --release      # 产物 target\release\orangeWallpaper.exe
 - 构建不需要联网：零第三方 crate，Win32 全部在 `src\win\ffi.rs` 手工声明。
 - `build.ps1` **不会覆盖** `dist\orangeWallpaper\config.ini`（避免冲掉你已经选好的视频路径）。
 - 开发期可直接跑 `target\debug\orangeWallpaper.exe`：debug 构建在 exe 目录找不到配置时会回落到源码目录（release 不做这个回落）。
-- **版本资源**：版本号唯一来源是 `Cargo.toml`，`build.ps1` 会把 `0.0.1` 写成 exe 的 `VERSIONINFO`（属性页里可见文件版本/产品版本/描述/版权），工具是 `tools\set-exe-version.ps1`，不需要装 Windows SDK。
+- **版本资源**：版本号唯一来源是 `Cargo.toml`，`build.ps1` 会把 `0.0.2` 写成 exe 的 `VERSIONINFO`（属性页里可见文件版本/产品版本/描述/版权），工具是 `tools\set-exe-version.ps1`，不需要装 Windows SDK。
 - **签名**：`tools\sign.ps1` 负责 Authenticode 签名，`.\build.ps1 -Sign` 会在打包后顺手签 `dist` 里的 exe。
 
 ```powershell

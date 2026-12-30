@@ -36,16 +36,20 @@ Tag：`v0.0.1` 　Target：main 　Release title：`orangeWallpaper v0.0.1 — �
 
 | 文件 | 说明 | 大小 |
 | --- | --- | --- |
-| `orangeWallpaper-0.0.1-setup.exe` | 安装程序（推荐）。装到 `%LOCALAPPDATA%\Programs\orangeWallpaper`，不需要管理员权限，自动建开始菜单快捷方式，并出现在"应用和功能"里可一键卸载。 | 50.3 MB |
-| `orangeWallpaper-0.0.1-portable.zip` | 绿色版。解压到任意目录，双击 `orangeWallpaper.exe` 即用，不写注册表。 | 50.3 MB |
+| `orangeWallpaper-0.0.1-setup.exe` | 安装程序（推荐）。**安装目录可自定义**：直接回车用上次的位置（默认 `%LOCALAPPDATA%\Programs\orangeWallpaper`），也可以粘贴任意绝对路径或输入 `b` 打开文件夹选择框；装到受保护目录时自动请求管理员权限。自动建开始菜单快捷方式，并出现在"应用和功能"里可一键卸载。升级时回车即覆盖原目录，`config.ini` 原样保留。 | 35.1 MB |
+| `orangeWallpaper-0.0.1-portable.tar.xz` | 绿色版（xz 压缩，体积最小，`tar -xf` 解压）。解压到任意目录，双击 `orangeWallpaper.exe` 即用，不写注册表。 | 34.9 MB |
+| `orangeWallpaper-0.0.1-portable.zip` | 绿色版（Windows 资源管理器直接右键解压）。同上。 | 48.4 MB |
 
-两个包都已内置 mpv 和一段演示视频，**开箱即用，不需要额外装什么**。
+三个包都已内置 mpv 和一段演示视频，**开箱即用，不需要额外装什么**。
+
+> 无人值守安装：先 `set OW_INSTALL_DIR=D:\Apps\orangeWallpaper` 再运行 `setup.exe`，安装器不再提问。
 
 ## 校验
 
 ```
-520b29b5386d0070af8e58174dd8526dd154fd67f7c7df17aa188a990b085af9  orangeWallpaper-0.0.1-setup.exe
-003e66453c981af44bf81219a2d1b69cbcd6631fe1d7adc2b31c240086ab5f60  orangeWallpaper-0.0.1-portable.zip
+4be70e0ed006db6c5653db66793132b1ce4e3768ed3a0fe62851ba39b4e71c98  orangeWallpaper-0.0.1-setup.exe
+e383b44dec4fd381c612026f859b6d4af97e872c846d2623ff48f8df873bedd5  orangeWallpaper-0.0.1-portable.tar.xz
+66573bcad6fe084033db227ae84a49d0b5f7056b27ed0545810064c4e08b1b2e  orangeWallpaper-0.0.1-portable.zip
 ```
 
 ## 三分钟上手

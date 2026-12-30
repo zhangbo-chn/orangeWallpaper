@@ -25,14 +25,17 @@ The program only does three things: put the video **at the very bottom of the de
 
 ## Download and install
 
-Grab v0.0.1 from this repository's **Releases** page — pick either form:
+Grab v0.0.2 from this repository's **Releases** page — pick either form:
 
-| Form | File | How it works |
-|---|---|---|
-| Installer (recommended) | `orangeWallpaper-0.0.1-setup.exe` | Installs per-user into `%LOCALAPPDATA%\Programs\orangeWallpaper`, **no administrator rights needed**; adds a Start-menu shortcut and an entry under "Apps & features" for one-click uninstall. Upgrading keeps your existing `config.ini`. |
-| Portable | `orangeWallpaper-0.0.1-portable.zip` | Unzip anywhere and run `orangeWallpaper.exe`. Writes no registry keys and creates no shortcuts — deleting the folder is the uninstall. |
+| Form | File | Size | How it works |
+|---|---|---|---|
+| Installer (recommended) | `orangeWallpaper-0.0.2-setup.exe` | 35 MB | Installs with a **custom install directory**: press Enter to reuse the last location (default `%LOCALAPPDATA%\Programs\orangeWallpaper`), paste any absolute path, or type `b` to pick a folder; installing into `Program Files`-style locations triggers a UAC elevation prompt automatically. Adds a Start-menu shortcut and an entry under "Apps & features" for one-click uninstall. Upgrading with Enter overwrites the same folder and keeps your `config.ini`. |
+| Portable (recommended) | `orangeWallpaper-0.0.2-portable.tar.xz` | 35 MB | Smallest. Windows 10 1803+/11 can open or extract it out of the box (built-in tar); 7-Zip works too. Run `orangeWallpaper.exe` from the extracted folder. |
+| Portable (compatible) | `orangeWallpaper-0.0.2-portable.zip` | 48 MB | Largest but readable by any unzip tool. Unzip anywhere and run; no registry keys, deleting the folder is the uninstall. |
 
 Both bundles **ship mpv and a short demo clip**, so there is a picture on first run. The installer is unsigned, so SmartScreen may warn once — choose "More info → Run anyway".
+
+The installer remembers the last install directory: press Enter on a later run to reinstall in the same place. For unattended deployment, `set OW_INSTALL_DIR=D:\Apps\orangeWallpaper` before running `setup.exe`.
 
 ## Features
 
@@ -40,7 +43,7 @@ Both bundles **ship mpv and a short demo clip**, so there is a picture on first 
 - **Three fit modes**: `cover` (crop to fill, default), `contain` (letterbox), `stretch`.
 - **Multi-monitor aware**: pick a screen with `monitor=0/1/2…` (index 0 is always the primary); out-of-range values are clamped.
 - **Controllable audio**: muted by default (cheapest); one-click toggle from the tray. The choice is written back to the config and survives video changes and restarts.
-- **Auto-pause on fullscreen**: pauses the wallpaper when a fullscreen app is in the foreground (games, video, presentations) and resumes on exit. Desktop windows, the taskbar, DWM-cloaked windows and the app's own windows are excluded.
+- **Auto-pause on fullscreen**: pauses the wallpaper when a fullscreen app is in the foreground (games, video, presentations) and resumes on exit. Desktop windows, the taskbar, DWM-cloaked windows and the app's own windows are excluded. A dedicated 250 ms timer drives this check: measured ~170 ms to stop decoding on entering fullscreen and ~70 ms to resume, with GPU video-decode utilization dropping to zero while paused.
 - **Instant pause/resume**: commands are queued asynchronously — measured ~0.3 s for the picture to stop and ~0.3 s to resume, without blocking the UI.
 - **Display self-healing**: "attached" is not assumed to mean "visible". The app keeps verifying with pixel-motion checks and, if the picture is not showing, nudges Explorer, restacks the window and escalates through mount strategies.
 - **Survives Explorer restarts**: after a taskbar crash or `explorer.exe` restart, both the tray icon and the wallpaper are recreated automatically.
@@ -118,7 +121,6 @@ After editing: right-click → "Reload wallpaper" (or restart the app).
 - **No playlist/rotation**: one config maps to one video (or the first file in a folder).
 - **Low-memory proxy transcode** (`proxy`) is not implemented — the keys exist but do nothing.
 - **No settings UI**: everything goes through the tray menu and `config.ini`.
-- **Taskbar transparency** was removed: the app no longer changes any system setting and does not inject into Explorer.
 - Windows only, x64 only.
 
 ## Code signing policy

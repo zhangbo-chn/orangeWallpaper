@@ -1,6 +1,6 @@
 [package]
 name = "orange-wallpaper"
-version = "0.0.1"
+version = "0.0.2"
 edition = "2021"
 description = "Windows 桌面动态视频壁纸（Rust 重制版）"
 authors = ["orangeWallpaper"]
